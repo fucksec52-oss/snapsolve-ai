@@ -284,7 +284,7 @@
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
           </span>
-          <span class="text-sm font-bold tracking-tight text-white">SnapSolve <span class="text-emerald-400">AI</span></span>
+          <span class="text-sm font-bold tracking-tight text-white">CaptureSolve <span class="text-emerald-400">AI</span></span>
         </div>
 
         <!-- Top Utility Icons -->
@@ -557,7 +557,7 @@
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-3xl bg-zinc-900 border border-white/10 p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-bold text-white">SnapSolve AI Settings</h2>
+        <h2 class="text-base font-bold text-white">CaptureSolve AI Settings</h2>
         <button
           id="closeSettingsBtn"
           type="button"
@@ -570,11 +570,11 @@
       </div>
 
       <div id="connectionModeBadge" class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs text-emerald-300 font-medium">
-        Active: Shared SnapSolve AI Service (no key required)
+        Active: Shared CaptureSolve AI Service (no key required)
       </div>
 
       <p class="text-xs text-zinc-400 leading-relaxed">
-        SnapSolve AI works right out of the box using our shared service. Prefer your own dedicated quota? Paste a free Google AI Studio Gemini API key below (stored only in your browser).
+        CaptureSolve AI works right out of the box using our shared service. Prefer your own dedicated quota? Paste a free Google AI Studio Gemini API key below (stored only in your browser).
       </p>
 
       <div class="space-y-1.5">
@@ -612,8 +612,8 @@
       // 1. STATE & CONSTANTS
       // =========================================================================
       const STORAGE_KEYS = {
-        API_KEY: 'snapsolve_gemini_key',
-        HISTORY: 'snapsolve_snap_history_v3'
+        API_KEY: 'CaptureSolve_gemini_key',
+        HISTORY: 'CaptureSolve_snap_history_v3'
       };
 
       const NETLIFY_PROXY_ENDPOINT = '/.netlify/functions/gemini';
@@ -1052,12 +1052,12 @@
         if (personalKey) {
           els.connectionModeBadge.textContent = 'Active: Personal Gemini API Key (using your own quota)';
         } else {
-          els.connectionModeBadge.textContent = 'Active: Shared SnapSolve AI Service (no key required)';
+          els.connectionModeBadge.textContent = 'Active: Shared CaptureSolve AI Service (no key required)';
         }
       }
 
       function buildSystemInstruction(lens) {
-        const core = `You are SnapSolve AI, an instant visual intelligence assistant. The user just captured a photo and needs an immediate, accurate, complete answer.
+        const core = `You are CaptureSolve AI, an instant visual intelligence assistant. The user just captured a photo and needs an immediate, accurate, complete answer.
 Inspect the image automatically and format your response cleanly in Markdown:
 - **Exam / MCQ / Math / Science / Reasoning Question:** State the **Direct Final Answer** clearly right at the top (inside a blockquote or bold callout), followed by concise **Step-by-Step Reasoning**. Use KaTeX-compatible LaTeX ($...$ for inline math, $$...$$ for block equations). If multiple questions appear, solve all of them in order.
 - **Code / Terminal / UI:** Identify the issue or explain the code concisely, then provide the clean, complete corrected code block.
@@ -1138,7 +1138,7 @@ Inspect the image automatically and format your response cleanly in Markdown:
         }
 
         if (!data?.text) {
-          throw new Error('No answer returned by SnapSolve service. Please retry.');
+          throw new Error('No answer returned by CaptureSolve service. Please retry.');
         }
         return data.text;
       }
@@ -1675,7 +1675,7 @@ Inspect the image automatically and format your response cleanly in Markdown:
               showToast('Personal API key saved');
             } else {
               localStorage.removeItem(STORAGE_KEYS.API_KEY);
-              showToast('Switched to shared SnapSolve service');
+              showToast('Switched to shared CaptureSolve service');
             }
           } catch (_) {}
           updateConnectionModeBadge();
@@ -1689,7 +1689,7 @@ Inspect the image automatically and format your response cleanly in Markdown:
           } catch (_) {}
           els.apiKeyInput.value = '';
           updateConnectionModeBadge();
-          showToast('Switched to shared SnapSolve service');
+          showToast('Switched to shared CaptureSolve service');
           els.settingsModal.classList.add('hidden');
         });
       }
