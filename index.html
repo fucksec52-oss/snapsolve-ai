@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SnapSolve AI — 1-Tap Instant Camera Assistant</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#09090b',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Marked.js for Markdown Rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- KaTeX for Math Rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    html, body {
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      background-color: #09090b;
+      color: #f4f4f5;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .selectable-text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .thin-scrollbar::-webkit-scrollbar {
+      width: 5px;
+    }
+    .thin-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 9999px;
+    }
+
+    @keyframes shutterFlash {
+      0% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    .animate-shutter-flash {
+      animation: shutterFlash 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.55; }
+      100% { transform: scale(1.36); opacity: 0; }
+    }
+    .shutter-pulse::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid rgba(16, 185, 129, 0.65);
+      animation: pulseRing 2.2s infinite ease-out;
+      pointer-events: none;
+    }
+
+    /* Answer Sheet Visibility Lock when closed so it never blocks camera taps */
+    .sheet-closed {
+      transform: translateY(100%);
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .sheet-open {
+      transform: translateY(0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    /* Markdown Typography inside Answer Sheet */
+    .markdown-body {
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #e4e4e7;
+      word-wrap: break-word;
+    }
+    .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+      color: #ffffff;
+      font-weight: 700;
+      margin-top: 1.1em;
+      margin-bottom: 0.45em;
+      line-height: 1.3;
+    }
+    .markdown-body h1 { font-size: 1.2rem; }
+    .markdown-body h2 { font-size: 1.08rem; color: #6ee7b7; }
+    .markdown-body h3 { font-size: 0.98rem; color: #a5b4fc; }
+    .markdown-body p {
+      margin-bottom: 0.75em;
+    }
+    .markdown-body p:last-child {
+      margin-bottom: 0;
+    }
+    .markdown-body ul, .markdown-body ol {
+      margin-left: 1.25rem;
+      margin-bottom: 0.85em;
+    }
+    .markdown-body ul { list-style-type: disc; }
+    .markdown-body ol { list-style-type: decimal; }
+    .markdown-body li {
+      margin-bottom: 0.35em;
+    }
+    .markdown-body strong {
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .markdown-body blockquote {
+      border-left: 3px solid #10b981;
+      background: rgba(16, 185, 129, 0.1);
+      padding: 0.6rem 0.85rem;
+      border-radius: 0 0.75rem 0.75rem 0;
+      margin: 0.75em 0;
+      color: #d1fae5;
+    }
+    .markdown-body code:not(pre code) {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84em;
+      background: rgba(255, 255, 255, 0.1);
+      color: #6ee7b7;
+      padding: 0.15em 0.4em;
+      border-radius: 0.35rem;
+    }
+    .markdown-body pre {
+      position: relative;
+      background: #121216;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 0.75rem;
+      padding: 2.15rem 0.9rem 0.85rem 0.9rem;
+      margin: 0.85em 0;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #f4f4f5;
+    }
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.85em 0;
+      font-size: 0.86rem;
+    }
+    .markdown-body th, .markdown-body td {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 0.45rem 0.65rem;
+      text-align: left;
+    }
+    .markdown-body th {
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.35rem 0;
+    }
+  </style>
+</head>
+<body class="relative bg-obsidian text-zinc-100 font-sans antialiased">
+
+  <!-- Offscreen Canvas for Fast Frame Capture -->
+  <canvas id="captureCanvas" class="hidden"></canvas>
+
+  <!-- Hidden File Input for Direct Native Camera / Gallery Fallback -->
+  <input
+    id="fallbackFileInput"
+    type="file"
+    accept="image/*"
+    capture="environment"
+    class="hidden"
+  />
+
+  <!-- Shutter Flash Overlay -->
+  <div id="shutterFlash" class="pointer-events-none fixed inset-0 z-50 bg-white opacity-0"></div>
+
+  <!-- Non-blocking Toast Banner -->
+  <div id="toastBanner" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 opacity-0 -translate-y-2">
+    <div id="toastMessage" class="px-4 py-2 rounded-full bg-zinc-900/95 border border-white/15 text-xs font-medium text-zinc-100 shadow-xl backdrop-blur-md">
+      Ready
+    </div>
+  </div>
+
+  <!-- MAIN LIVE CAMERA VIEWPORT -->
+  <main class="relative h-full w-full overflow-hidden bg-black flex items-center justify-center">
+    <!-- Live Camera Feed -->
+    <video
+      id="cameraVideo"
+      autoplay
+      playsinline
+      muted
+      class="h-full w-full object-cover transition-transform duration-300"
+    ></video>
+
+    <!-- Viewfinder Framing Reticle -->
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-8 sm:p-14">
+      <div class="relative w-full max-w-md aspect-[3/4] max-h-[54vh] opacity-55">
+        <div class="absolute top-0 left-0 w-7 h-7 border-t-2 border-l-2 border-emerald-400 rounded-tl-2xl"></div>
+        <div class="absolute top-0 right-0 w-7 h-7 border-t-2 border-r-2 border-emerald-400 rounded-tr-2xl"></div>
+        <div class="absolute bottom-0 left-0 w-7 h-7 border-b-2 border-l-2 border-emerald-400 rounded-bl-2xl"></div>
+        <div class="absolute bottom-0 right-0 w-7 h-7 border-b-2 border-r-2 border-emerald-400 rounded-br-2xl"></div>
+      </div>
+    </div>
+
+    <!-- CAMERA PERMISSION / WEBVIEW FALLBACK CARD -->
+    <div id="permissionCard" class="hidden absolute inset-0 z-20 flex items-center justify-center p-5 bg-obsidian/95 backdrop-blur-xl">
+      <div class="w-full max-w-sm rounded-3xl bg-zinc-900/95 border border-white/10 p-6 text-center shadow-2xl space-y-4">
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <circle cx="12" cy="13" r="3" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-white mb-1.5">Camera Access Needed</h2>
+          <p id="permissionDescription" class="text-xs text-zinc-400 leading-relaxed">
+            Allow live camera access for instant 1-tap capture, or use Take / Pick Photo below to auto-solve immediately.
+          </p>
+        </div>
+        <div class="space-y-2.5 pt-1">
+          <button
+            id="enableCameraBtn"
+            type="button"
+            class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-zinc-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20"
+          >
+            Enable Camera
+          </button>
+          <button
+            id="fallbackCaptureBtn"
+            type="button"
+            class="w-full py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-[0.98] text-zinc-100 font-semibold text-xs border border-white/10 transition"
+          >
+            Take / Pick Photo (Auto-Solve)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP FLOATING BAR (Title, Torch, History, Settings) -->
+    <header class="absolute top-0 inset-x-0 z-30 pt-[max(0.85rem,env(safe-area-inset-top))] px-3.5 sm:px-6">
+      <div class="mx-auto max-w-2xl flex items-center justify-between gap-2 rounded-2xl bg-zinc-950/75 border border-white/10 px-3.5 py-2 backdrop-blur-xl shadow-lg">
+        <!-- Brand & Live Status Badge -->
+        <div class="flex items-center gap-2">
+          <span class="relative flex h-2.5 w-2.5">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span class="text-sm font-bold tracking-tight text-white">SnapSolve <span class="text-emerald-400">AI</span></span>
+        </div>
+
+        <!-- Top Utility Icons -->
+        <div class="flex items-center gap-1.5">
+          <!-- Flash / Torch Toggle -->
+          <button
+            id="torchBtn"
+            type="button"
+            title="Toggle Flashlight"
+            class="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 text-zinc-200 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </button>
+
+          <!-- History Drawer Button -->
+          <button
+            id="historyBtn"
+            type="button"
+            title="Recent Snaps"
+            class="relative p-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 text-zinc-200 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span id="historyBadge" class="hidden absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400"></span>
+          </button>
+
+          <!-- Settings Modal Button -->
+          <button
+            id="settingsBtn"
+            type="button"
+            title="API Key & Settings"
+            class="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 text-zinc-200 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- BOTTOM CAMERA DOCK (96px bottom padding for mobile nav bars) -->
+    <footer class="absolute bottom-0 inset-x-0 z-30 pb-[96px] pt-10 px-4 bg-gradient-to-t from-black/95 via-black/65 to-transparent">
+      <div class="mx-auto max-w-md flex flex-col items-center gap-4">
+        <!-- Lens Mode Pills -->
+        <div id="lensPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full px-2 py-1 rounded-full bg-zinc-950/75 border border-white/10 backdrop-blur-md">
+          <button type="button" data-lens="Auto" class="lens-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-zinc-950 shadow-sm transition">
+            Auto
+          </button>
+          <button type="button" data-lens="Exam & Math" class="lens-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white transition">
+            Exam &amp; Math
+          </button>
+          <button type="button" data-lens="Code" class="lens-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white transition">
+            Code
+          </button>
+          <button type="button" data-lens="Notes" class="lens-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white transition">
+            Notes
+          </button>
+          <button type="button" data-lens="Translate" class="lens-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white transition">
+            Translate
+          </button>
+        </div>
+
+        <!-- Lower Control Row: Photo Pick (Left) + 1-Tap Shutter (Center) + Camera Swap (Right) -->
+        <div class="w-full flex items-center justify-center gap-7">
+          <!-- Left: Photo Pick & Auto-Solve -->
+          <button
+            id="dockGalleryBtn"
+            type="button"
+            title="Pick or Capture Photo"
+            class="flex flex-col items-center justify-center h-14 w-14 rounded-2xl bg-zinc-900/85 hover:bg-zinc-800 active:scale-90 border border-white/15 text-zinc-200 backdrop-blur-md shadow-lg transition"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span class="text-[9px] font-medium text-zinc-400 mt-0.5">Photo</span>
+          </button>
+
+          <!-- Center: 1-Tap Instant Shutter Button -->
+          <button
+            id="shutterBtn"
+            type="button"
+            aria-label="Snap and Solve Instantly"
+            class="shutter-pulse relative group flex items-center justify-center h-20 w-20 rounded-full bg-white/15 p-1.5 border-2 border-white shadow-2xl active:scale-90 transition-transform duration-150"
+          >
+            <span class="flex items-center justify-center h-full w-full rounded-full bg-white group-hover:bg-emerald-50 transition-colors">
+              <svg class="w-7 h-7 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </span>
+          </button>
+
+          <!-- Right: Camera Swap / Flip Button -->
+          <button
+            id="flipCameraBtn"
+            type="button"
+            title="Swap Front / Rear Camera"
+            class="flex flex-col items-center justify-center h-14 w-14 rounded-2xl bg-zinc-900/85 hover:bg-zinc-800 active:scale-90 border border-white/15 text-zinc-200 backdrop-blur-md shadow-lg transition"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="text-[9px] font-medium text-zinc-400 mt-0.5">Swap</span>
+          </button>
+        </div>
+
+        <span class="text-[11px] font-medium tracking-wide text-zinc-300/90 drop-shadow">
+          Tap once to snap &amp; get instant answer
+        </span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- SLIDE-UP AI ANSWER SHEET (Uses sheet-closed / sheet-open so closed sheet never blocks camera taps) -->
+  <section
+    id="answerSheet"
+    aria-hidden="true"
+    class="sheet-closed fixed inset-x-0 bottom-0 z-40 h-[90dvh] sm:h-[86dvh] max-w-2xl mx-auto rounded-t-3xl bg-zinc-950/95 border-t border-x border-white/15 backdrop-blur-2xl shadow-2xl flex flex-col transition-all duration-300 ease-out"
+  >
+    <!-- Clean Top Sheet Header -->
+    <div class="flex-none px-4 pt-2.5 pb-3 border-b border-white/10">
+      <div class="mx-auto w-10 h-1 rounded-full bg-white/20 mb-2.5"></div>
+
+      <div class="flex items-center justify-between gap-3">
+        <!-- Captured Thumbnail + Active Mode Badge + Status -->
+        <div class="flex items-center gap-3 min-w-0">
+          <img
+            id="capturedThumb"
+            src=""
+            alt="Captured snap"
+            class="h-12 w-12 rounded-xl object-cover border border-white/15 bg-zinc-900 flex-none"
+          />
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="activeLensBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                AUTO
+              </span>
+              <span id="statusLabel" class="text-xs font-medium text-zinc-300 truncate">Analyzing your snap...</span>
+            </div>
+            <p class="text-[11px] text-zinc-500 truncate mt-0.5">Instant auto-upload &amp; solution</p>
+          </div>
+        </div>
+
+        <!-- Text-to-Speech Readout & Copy Answer Buttons -->
+        <div class="flex items-center gap-2 flex-none">
+          <button
+            id="readAloudBtn"
+            type="button"
+            title="Read Answer Aloud"
+            disabled
+            class="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 text-zinc-200 transition disabled:opacity-40"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+          </button>
+
+          <button
+            id="copyAnswerBtn"
+            type="button"
+            title="Copy Full Answer"
+            disabled
+            class="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 text-zinc-200 transition disabled:opacity-40"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scrollable AI Answer & Conversation Thread -->
+    <div id="answerScrollArea" class="flex-1 overflow-y-auto thin-scrollbar px-4 py-4 space-y-4">
+      <!-- Animated Loading State -->
+      <div id="analyzingState" class="py-10 flex flex-col items-center justify-center text-center space-y-4">
+        <div class="relative flex h-14 w-14 items-center justify-center">
+          <div class="absolute inset-0 rounded-full border-2 border-emerald-500/25 border-t-emerald-400 animate-spin"></div>
+          <svg class="w-6 h-6 text-emerald-400 animate-pulse" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+        </div>
+        <div class="space-y-1">
+          <p class="text-sm font-semibold text-white">Analyzing your snap...</p>
+          <p class="text-xs text-zinc-400">Extracting text, math &amp; context automatically</p>
+        </div>
+      </div>
+
+      <!-- Rendered Markdown Answers & Follow-ups -->
+      <div id="conversationContainer" class="hidden space-y-4"></div>
+    </div>
+
+    <!-- BOTTOM ACTION AREA (96px bottom padding for mobile nav bars) -->
+    <div class="flex-none px-4 pt-3 pb-[96px] border-t border-white/10 bg-zinc-950 space-y-2.5">
+      <!-- Full-Width Emerald "New Snap" Button -->
+      <button
+        id="newSnapBtn"
+        type="button"
+        class="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-zinc-950 font-bold text-sm transition shadow-lg shadow-emerald-500/25"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <circle cx="12" cy="13" r="3" />
+        </svg>
+        <span>New Snap</span>
+      </button>
+
+      <!-- Follow-Up Question Input Bar -->
+      <form id="followUpForm">
+        <div class="flex items-center gap-2 rounded-2xl bg-zinc-900 border border-white/10 px-3.5 py-1.5 focus-within:border-emerald-500/60 transition">
+          <input
+            id="followUpInput"
+            type="text"
+            placeholder="Ask a follow-up about this snap..."
+            autocomplete="off"
+            class="w-full bg-transparent py-2 text-sm text-white placeholder-zinc-500 focus:outline-none"
+          />
+          <button
+            id="followUpSendBtn"
+            type="submit"
+            title="Send Follow-Up"
+            class="p-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-zinc-950 transition flex-none"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- HISTORY SLIDE-OVER DRAWER -->
+  <div id="historyOverlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
+    <div class="w-full max-w-md h-full bg-zinc-950 border-l border-white/10 flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-4 border-b border-white/10">
+        <div>
+          <h2 class="text-base font-bold text-white">Recent Snaps</h2>
+          <p class="text-xs text-zinc-400">Saved locally on your device</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="clearHistoryBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition"
+          >
+            Clear All
+          </button>
+          <button
+            id="closeHistoryBtn"
+            type="button"
+            class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-300 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="historyList" class="flex-1 overflow-y-auto thin-scrollbar p-4 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL (Hybrid Mode: Built-in Service + Optional Personal Key) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-zinc-900 border border-white/10 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">SnapSolve AI Settings</h2>
+        <button
+          id="closeSettingsBtn"
+          type="button"
+          class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-300 transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="connectionModeBadge" class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs text-emerald-300 font-medium">
+        Active: Shared SnapSolve AI Service (no key required)
+      </div>
+
+      <p class="text-xs text-zinc-400 leading-relaxed">
+        SnapSolve AI works right out of the box using our shared service. Prefer your own dedicated quota? Paste a free Google AI Studio Gemini API key below (stored only in your browser).
+      </p>
+
+      <div class="space-y-1.5">
+        <label for="apiKeyInput" class="block text-xs font-medium text-zinc-300">Optional Personal Gemini API Key</label>
+        <input
+          id="apiKeyInput"
+          type="password"
+          placeholder="AIzaSy..."
+          class="w-full rounded-xl bg-zinc-950 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
+        />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button
+          id="clearApiKeyBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white transition"
+        >
+          Use Shared Service
+        </button>
+        <button
+          id="saveApiKeyBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-xs transition"
+        >
+          Save Personal Key
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // =========================================================================
+      // 1. STATE & CONSTANTS
+      // =========================================================================
+      const STORAGE_KEYS = {
+        API_KEY: 'snapsolve_gemini_key',
+        HISTORY: 'snapsolve_snap_history_v3'
+      };
+
+      const NETLIFY_PROXY_ENDPOINT = '/.netlify/functions/gemini';
+
+      // Models ordered for Google AI Studio keys (gemini-2.5-flash excluded)
+      const PERSONAL_KEY_MODELS = [
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-4-hydrogen'
+      ];
+
+      // Runtime Canvas model when previewed inside Gemini Canvas
+      const CANVAS_RUNTIME_MODEL = 'gemini-3-flash-preview';
+
+      const state = {
+        stream: null,
+        currentFacingMode: 'environment',
+        torchEnabled: false,
+        selectedLens: 'Auto',
+        currentImageBase64: null,
+        currentImageDataUrl: null,
+        chatHistory: [],
+        latestAnswerMarkdown: '',
+        isAnalyzing: false,
+        isSpeaking: false,
+        activeAbortController: null
+      };
+
+      // =========================================================================
+      // 2. SAFE DOM REFERENCES
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+
+      const els = {
+        video: $('cameraVideo'),
+        canvas: $('captureCanvas'),
+        fallbackFileInput: $('fallbackFileInput'),
+        shutterFlash: $('shutterFlash'),
+        toastBanner: $('toastBanner'),
+        toastMessage: $('toastMessage'),
+        permissionCard: $('permissionCard'),
+        permissionDesc: $('permissionDescription'),
+        enableCameraBtn: $('enableCameraBtn'),
+        fallbackCaptureBtn: $('fallbackCaptureBtn'),
+        torchBtn: $('torchBtn'),
+        historyBtn: $('historyBtn'),
+        historyBadge: $('historyBadge'),
+        settingsBtn: $('settingsBtn'),
+        lensPills: document.querySelectorAll('.lens-pill'),
+        dockGalleryBtn: $('dockGalleryBtn'),
+        shutterBtn: $('shutterBtn'),
+        flipCameraBtn: $('flipCameraBtn'),
+        answerSheet: $('answerSheet'),
+        capturedThumb: $('capturedThumb'),
+        activeLensBadge: $('activeLensBadge'),
+        statusLabel: $('statusLabel'),
+        readAloudBtn: $('readAloudBtn'),
+        copyAnswerBtn: $('copyAnswerBtn'),
+        answerScrollArea: $('answerScrollArea'),
+        analyzingState: $('analyzingState'),
+        conversationContainer: $('conversationContainer'),
+        newSnapBtn: $('newSnapBtn'),
+        followUpForm: $('followUpForm'),
+        followUpInput: $('followUpInput'),
+        followUpSendBtn: $('followUpSendBtn'),
+        historyOverlay: $('historyOverlay'),
+        historyList: $('historyList'),
+        clearHistoryBtn: $('clearHistoryBtn'),
+        closeHistoryBtn: $('closeHistoryBtn'),
+        settingsModal: $('settingsModal'),
+        closeSettingsBtn: $('closeSettingsBtn'),
+        connectionModeBadge: $('connectionModeBadge'),
+        apiKeyInput: $('apiKeyInput'),
+        saveApiKeyBtn: $('saveApiKeyBtn'),
+        clearApiKeyBtn: $('clearApiKeyBtn')
+      };
+
+      if (window.marked) {
+        marked.setOptions({ breaks: true, gfm: true });
+      }
+
+      // =========================================================================
+      // 3. HELPERS (TOAST, CLIPBOARD, VOICE READOUT)
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        if (!els.toastBanner || !els.toastMessage) return;
+        els.toastMessage.textContent = msg;
+        els.toastBanner.classList.remove('opacity-0', '-translate-y-2');
+        els.toastBanner.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toastBanner.classList.remove('opacity-100', 'translate-y-0');
+          els.toastBanner.classList.add('opacity-0', '-translate-y-2');
+        }, 2400);
+      }
+
+      function copyToClipboard(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Copied to clipboard');
+        } catch (_) {
+          showToast('Unable to copy');
+        }
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (_) {}
+        state.isSpeaking = false;
+        if (els.readAloudBtn) {
+          els.readAloudBtn.classList.remove('bg-emerald-500/20', 'text-emerald-400', 'border', 'border-emerald-500/40');
+        }
+      }
+
+      function toggleReadAloud() {
+        if (!('speechSynthesis' in window)) {
+          showToast('Voice readout unsupported on this browser');
+          return;
+        }
+        if (state.isSpeaking) {
+          stopSpeech();
+          return;
+        }
+        if (!state.latestAnswerMarkdown) return;
+
+        const cleanSpeechText = state.latestAnswerMarkdown
+          .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
+          .replace(/`([^`]+)`/g, '$1')
+          .replace(/\$\$([\s\S]*?)\$\$/g, ' equation ')
+          .replace(/\$([^$]+)\$/g, '$1')
+          .replace(/[#>*_~|-]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const utterance = new SpeechSynthesisUtterance(cleanSpeechText);
+        utterance.rate = 1.02;
+        utterance.onend = () => stopSpeech();
+        utterance.onerror = () => stopSpeech();
+
+        state.isSpeaking = true;
+        if (els.readAloudBtn) {
+          els.readAloudBtn.classList.add('bg-emerald-500/20', 'text-emerald-400', 'border', 'border-emerald-500/40');
+        }
+        window.speechSynthesis.speak(utterance);
+      }
+
+      // =========================================================================
+      // 4. RELIABLE MOBILE CAMERA ENGINE
+      // =========================================================================
+      function stopAllMediaTracks() {
+        if (state.stream) {
+          try {
+            state.stream.getTracks().forEach((track) => track.stop());
+          } catch (_) {}
+          state.stream = null;
+        }
+        state.torchEnabled = false;
+        if (els.torchBtn) {
+          els.torchBtn.classList.remove('bg-amber-400/20', 'text-amber-300', 'border', 'border-amber-400/40');
+        }
+      }
+
+      async function startCamera() {
+        stopAllMediaTracks();
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (els.permissionCard) els.permissionCard.classList.remove('hidden');
+          if (els.permissionDesc) {
+            els.permissionDesc.textContent = 'Live camera stream is unavailable in this browser. Tap Take / Pick Photo below to auto-solve immediately.';
+          }
+          return;
+        }
+
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: state.currentFacingMode },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            },
+            audio: false
+          });
+        } catch (err) {
+          if (err && (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError')) {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            } catch (fallbackErr) {
+              handleCameraError(fallbackErr);
+              return;
+            }
+          } else {
+            handleCameraError(err);
+            return;
+          }
+        }
+
+        try {
+          state.stream = stream;
+          els.video.srcObject = stream;
+          els.video.setAttribute('autoplay', '');
+          els.video.setAttribute('playsinline', '');
+          els.video.muted = true;
+
+          // Mirror preview only when front camera ('user') is active
+          if (state.currentFacingMode === 'user') {
+            els.video.classList.add('scale-x-[-1]');
+          } else {
+            els.video.classList.remove('scale-x-[-1]');
+          }
+
+          await els.video.play();
+          if (els.permissionCard) els.permissionCard.classList.add('hidden');
+        } catch (playErr) {
+          handleCameraError(playErr);
+        }
+      }
+
+      function handleCameraError(err) {
+        if (els.permissionCard) els.permissionCard.classList.remove('hidden');
+        if (els.permissionDesc) {
+          if (err && err.name === 'NotAllowedError') {
+            els.permissionDesc.textContent = 'Camera permission was blocked. Allow camera access in browser settings or tap Take / Pick Photo below.';
+          } else {
+            els.permissionDesc.textContent = 'Could not start live camera preview. Tap Enable Camera to retry or use Take / Pick Photo below.';
+          }
+        }
+      }
+
+      async function swapCamera() {
+        state.currentFacingMode = state.currentFacingMode === 'environment' ? 'user' : 'environment';
+        showToast(state.currentFacingMode === 'user' ? 'Switched to Front Camera' : 'Switched to Rear Camera');
+        await startCamera();
+      }
+
+      async function toggleTorch() {
+        if (!state.stream) {
+          showToast('Camera is not active');
+          return;
+        }
+        try {
+          const track = state.stream.getVideoTracks()[0];
+          const caps = track && typeof track.getCapabilities === 'function' ? track.getCapabilities() : null;
+          if (!caps || !caps.torch) {
+            showToast('Flashlight not supported on this camera');
+            return;
+          }
+          state.torchEnabled = !state.torchEnabled;
+          await track.applyConstraints({
+            advanced: [{ torch: state.torchEnabled }]
+          });
+          if (state.torchEnabled) {
+            els.torchBtn.classList.add('bg-amber-400/20', 'text-amber-300', 'border', 'border-amber-400/40');
+          } else {
+            els.torchBtn.classList.remove('bg-amber-400/20', 'text-amber-300', 'border', 'border-amber-400/40');
+          }
+        } catch (_) {
+          state.torchEnabled = false;
+          els.torchBtn.classList.remove('bg-amber-400/20', 'text-amber-300', 'border', 'border-amber-400/40');
+          showToast('Flashlight unavailable on this lens');
+        }
+      }
+
+      // =========================================================================
+      // 5. 1-TAP FRAME CAPTURE & FILE FALLBACK AUTO-UPLOAD
+      // =========================================================================
+      function triggerShutterFlash() {
+        if (!els.shutterFlash) return;
+        els.shutterFlash.classList.remove('animate-shutter-flash');
+        void els.shutterFlash.offsetWidth;
+        els.shutterFlash.classList.add('animate-shutter-flash');
+      }
+
+      function captureFromLiveVideo() {
+        const video = els.video;
+        if (!video || video.readyState < 2 || video.videoWidth <= 0) {
+          return null;
+        }
+
+        const MAX_EDGE = 1400;
+        let width = video.videoWidth;
+        let height = video.videoHeight;
+
+        if (width > MAX_EDGE || height > MAX_EDGE) {
+          if (width >= height) {
+            height = Math.round((height * MAX_EDGE) / width);
+            width = MAX_EDGE;
+          } else {
+            width = Math.round((width * MAX_EDGE) / height);
+            height = MAX_EDGE;
+          }
+        }
+
+        const canvas = els.canvas;
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const base64 = dataUrl.split(',')[1];
+        return { dataUrl, base64 };
+      }
+
+      function resizeImageFileAndAnalyze(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = async () => {
+            const MAX_EDGE = 1400;
+            let width = img.width;
+            let height = img.height;
+
+            if (width > MAX_EDGE || height > MAX_EDGE) {
+              if (width >= height) {
+                height = Math.round((height * MAX_EDGE) / width);
+                width = MAX_EDGE;
+              } else {
+                width = Math.round((width * MAX_EDGE) / height);
+                height = MAX_EDGE;
+              }
+            }
+
+            const canvas = els.canvas;
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            const base64 = dataUrl.split(',')[1];
+
+            triggerShutterFlash();
+            await startInstantAnalysis(dataUrl, base64);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function openAnswerSheet(imageDataUrl) {
+        stopSpeech();
+        els.capturedThumb.src = imageDataUrl;
+        els.activeLensBadge.textContent = state.selectedLens === 'Auto' ? 'AUTO' : state.selectedLens.toUpperCase();
+        els.statusLabel.textContent = 'Analyzing your snap...';
+        els.analyzingState.classList.remove('hidden');
+        els.conversationContainer.classList.add('hidden');
+        els.conversationContainer.innerHTML = '';
+        els.readAloudBtn.disabled = true;
+        els.copyAnswerBtn.disabled = true;
+
+        els.answerSheet.classList.remove('sheet-closed');
+        els.answerSheet.classList.add('sheet-open');
+        els.answerSheet.setAttribute('aria-hidden', 'false');
+      }
+
+      async function closeAnswerSheetAndResumeCamera() {
+        if (state.activeAbortController) {
+          try {
+            state.activeAbortController.abort();
+          } catch (_) {}
+          state.activeAbortController = null;
+        }
+        state.isAnalyzing = false;
+        stopSpeech();
+
+        els.answerSheet.classList.remove('sheet-open');
+        els.answerSheet.classList.add('sheet-closed');
+        els.answerSheet.setAttribute('aria-hidden', 'true');
+
+        const hasLiveTrack = state.stream && state.stream.getVideoTracks().some((t) => t.readyState === 'live');
+        if (!hasLiveTrack) {
+          await startCamera();
+        } else if (els.video && els.video.paused) {
+          try {
+            await els.video.play();
+          } catch (_) {
+            await startCamera();
+          }
+        }
+      }
+
+      async function handleShutterTap() {
+        if (state.isAnalyzing) return;
+        const captured = captureFromLiveVideo();
+        if (!captured) {
+          showToast('Camera starting up — tap again or use Photo');
+          return;
+        }
+        triggerShutterFlash();
+        await startInstantAnalysis(captured.dataUrl, captured.base64);
+      }
+
+      async function startInstantAnalysis(dataUrl, base64) {
+        state.currentImageDataUrl = dataUrl;
+        state.currentImageBase64 = base64;
+        state.latestAnswerMarkdown = '';
+
+        openAnswerSheet(dataUrl);
+        await runGeminiVisionAnalysis(base64, state.selectedLens);
+      }
+
+      // =========================================================================
+      // 6. HYBRID GEMINI API ENGINE (SHARED NETLIFY FUNCTION + PERSONAL KEY)
+      // =========================================================================
+      function getPersonalApiKey() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.API_KEY);
+          if (saved && saved.trim()) return saved.trim();
+        } catch (_) {}
+        return '';
+      }
+
+      function getCanvasInjectedKey() {
+        if (typeof window.__GEMINI_API_KEY__ === 'string' && window.__GEMINI_API_KEY__.trim()) {
+          return window.__GEMINI_API_KEY__.trim();
+        }
+        return '';
+      }
+
+      function updateConnectionModeBadge() {
+        if (!els.connectionModeBadge) return;
+        const personalKey = getPersonalApiKey();
+        if (personalKey) {
+          els.connectionModeBadge.textContent = 'Active: Personal Gemini API Key (using your own quota)';
+        } else {
+          els.connectionModeBadge.textContent = 'Active: Shared SnapSolve AI Service (no key required)';
+        }
+      }
+
+      function buildSystemInstruction(lens) {
+        const core = `You are SnapSolve AI, an instant visual intelligence assistant. The user just captured a photo and needs an immediate, accurate, complete answer.
+Inspect the image automatically and format your response cleanly in Markdown:
+- **Exam / MCQ / Math / Science / Reasoning Question:** State the **Direct Final Answer** clearly right at the top (inside a blockquote or bold callout), followed by concise **Step-by-Step Reasoning**. Use KaTeX-compatible LaTeX ($...$ for inline math, $$...$$ for block equations). If multiple questions appear, solve all of them in order.
+- **Code / Terminal / UI:** Identify the issue or explain the code concisely, then provide the clean, complete corrected code block.
+- **Notes / Textbook / Document:** Provide a structured **Summary** and **Key Takeaways** list.
+- **Foreign Text / Sign / Menu:** Provide an accurate English translation plus helpful context.
+- **Real-World Object / Product / Plant / Device:** Identify it accurately and give useful specs, facts, or instructions.`;
+
+        const lensDirectives = {
+          'Auto': 'Detect what is in the photo automatically and apply the ideal answer format.',
+          'Exam & Math': 'Prioritize solving every exam/MCQ/math/science problem shown with the final answer first and clear step-by-step LaTeX derivations.',
+          'Code': 'Focus on code logic, bugs, error messages, and clean working code blocks.',
+          'Notes': 'Focus on transcribing and summarizing notes or textbook pages into clear study points.',
+          'Translate': 'Translate all visible text into clear English while preserving layout context.'
+        };
+
+        return `${core}\n\nSelected Mode: ${lens} — ${lensDirectives[lens] || lensDirectives['Auto']}`;
+      }
+
+      function isModelDeprecationOrNotFound(status, message) {
+        const lower = (message || '').toLowerCase();
+        return (
+          status === 404 ||
+          lower.includes('no longer available') ||
+          lower.includes('not found') ||
+          lower.includes('deprecated') ||
+          lower.includes('not supported for generatecontent')
+        );
+      }
+
+      async function requestSingleModelDirect(modelName, apiKey, payload, signal) {
+        const url = apiKey
+          ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`
+          : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=`;
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const msg = data?.error?.message || `Request failed (${response.status})`;
+          const err = new Error(msg);
+          err.status = response.status;
+          throw err;
+        }
+
+        const text = data?.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text || '')
+          .join('')
+          .trim();
+
+        if (!text) {
+          throw new Error('No answer returned by Gemini. Please retry.');
+        }
+        return text;
+      }
+
+      async function requestViaNetlifyFunction(payload, signal) {
+        const response = await fetch(NETLIFY_PROXY_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            models: PERSONAL_KEY_MODELS,
+            payload
+          }),
+          signal
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const msg = data?.error?.message || `Server request failed (${response.status})`;
+          const err = new Error(msg);
+          err.status = response.status;
+          throw err;
+        }
+
+        if (!data?.text) {
+          throw new Error('No answer returned by SnapSolve service. Please retry.');
+        }
+        return data.text;
+      }
+
+      async function callGeminiWithModelList(modelsToTry, apiKey, payload, signal) {
+        let lastError = null;
+        for (let i = 0; i < modelsToTry.length; i++) {
+          const modelName = modelsToTry[i];
+          try {
+            return await requestSingleModelDirect(modelName, apiKey, payload, signal);
+          } catch (err) {
+            if (err && err.name === 'AbortError') throw err;
+            lastError = err;
+            if (i < modelsToTry.length - 1 && isModelDeprecationOrNotFound(err.status, err.message)) {
+              continue;
+            }
+            throw err;
+          }
+        }
+        throw lastError || new Error('Unable to reach Gemini API.');
+      }
+
+      async function callGeminiApi(payload) {
+        const personalKey = getPersonalApiKey();
+        const canvasKey = getCanvasInjectedKey();
+
+        const controller = new AbortController();
+        state.activeAbortController = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 35000);
+
+        try {
+          // 1. Personal key override (user entered their own key in Settings)
+          if (personalKey) {
+            return await callGeminiWithModelList(
+              PERSONAL_KEY_MODELS,
+              personalKey,
+              payload,
+              controller.signal
+            );
+          }
+
+          // 2. Shared Netlify serverless proxy (default for all public visitors)
+          try {
+            return await requestViaNetlifyFunction(payload, controller.signal);
+          } catch (proxyErr) {
+            if (proxyErr && proxyErr.name === 'AbortError') throw proxyErr;
+            // If running in Gemini Canvas or local static preview where Netlify Functions don't exist (404),
+            // smoothly fall back to Canvas runtime key if available.
+            if (proxyErr && proxyErr.status === 404) {
+              return await callGeminiWithModelList(
+                [CANVAS_RUNTIME_MODEL, ...PERSONAL_KEY_MODELS],
+                canvasKey,
+                payload,
+                controller.signal
+              );
+            }
+            throw proxyErr;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new Error('Request timed out or was cancelled. Check your connection and tap Retry.');
+          }
+          throw err;
+        } finally {
+          clearTimeout(timeoutId);
+          if (state.activeAbortController === controller) {
+            state.activeAbortController = null;
+          }
+        }
+      }
+
+      async function runGeminiVisionAnalysis(base64Data, lens) {
+        state.isAnalyzing = true;
+        els.followUpSendBtn.disabled = true;
+
+        const firstUserTurn = {
+          role: 'user',
+          parts: [
+            { text: `Inspect this captured image (${lens} mode) and give me the best, clearest answer.` },
+            {
+              inlineData: {
+                mimeType: 'image/jpeg',
+                data: base64Data
+              }
+            }
+          ]
+        };
+
+        state.chatHistory = [firstUserTurn];
+
+        const payload = {
+          systemInstruction: {
+            parts: [{ text: buildSystemInstruction(lens) }]
+          },
+          contents: state.chatHistory
+        };
+
+        try {
+          const answerText = await callGeminiApi(payload);
+          state.chatHistory.push({
+            role: 'model',
+            parts: [{ text: answerText }]
+          });
+          state.latestAnswerMarkdown = answerText;
+
+          els.analyzingState.classList.add('hidden');
+          els.conversationContainer.classList.remove('hidden');
+          appendAssistantCard(answerText);
+
+          els.statusLabel.textContent = 'Solved instantly';
+          els.readAloudBtn.disabled = false;
+          els.copyAnswerBtn.disabled = false;
+
+          saveToHistory({
+            id: Date.now().toString(),
+            timestamp: new Date().toISOString(),
+            lens,
+            thumbnail: createThumbnail(state.currentImageDataUrl),
+            answer: answerText
+          });
+        } catch (err) {
+          els.analyzingState.classList.add('hidden');
+          els.conversationContainer.classList.remove('hidden');
+          els.statusLabel.textContent = 'Action needed';
+          appendActionableErrorCard(err.message || 'Unable to reach Gemini API.');
+        } finally {
+          state.isAnalyzing = false;
+          els.followUpSendBtn.disabled = false;
+        }
+      }
+
+      async function handleFollowUpSubmit(e) {
+        e.preventDefault();
+        const question = els.followUpInput.value.trim();
+        if (!question || state.isAnalyzing) return;
+
+        if (state.chatHistory.length === 0 && state.currentImageBase64) {
+          state.chatHistory.push({
+            role: 'user',
+            parts: [
+              { text: 'Here is the captured image.' },
+              { inlineData: { mimeType: 'image/jpeg', data: state.currentImageBase64 } }
+            ]
+          });
+        }
+        if (state.chatHistory.length === 0) return;
+
+        els.followUpInput.value = '';
+        state.isAnalyzing = true;
+        els.followUpSendBtn.disabled = true;
+        els.statusLabel.textContent = 'Thinking...';
+
+        appendUserFollowUpBubble(question);
+        const typingEl = appendTypingIndicator();
+        els.answerScrollArea.scrollTop = els.answerScrollArea.scrollHeight;
+
+        state.chatHistory.push({
+          role: 'user',
+          parts: [{ text: question }]
+        });
+
+        const payload = {
+          systemInstruction: {
+            parts: [{ text: buildSystemInstruction(state.selectedLens) }]
+          },
+          contents: state.chatHistory
+        };
+
+        try {
+          const replyText = await callGeminiApi(payload);
+          typingEl.remove();
+          state.chatHistory.push({
+            role: 'model',
+            parts: [{ text: replyText }]
+          });
+          state.latestAnswerMarkdown = replyText;
+          appendAssistantCard(replyText);
+          els.statusLabel.textContent = 'Updated';
+          els.readAloudBtn.disabled = false;
+          els.copyAnswerBtn.disabled = false;
+        } catch (err) {
+          typingEl.remove();
+          state.chatHistory.pop();
+          appendActionableErrorCard(err.message || 'Follow-up failed.');
+          els.statusLabel.textContent = 'Error';
+        } finally {
+          state.isAnalyzing = false;
+          els.followUpSendBtn.disabled = false;
+          els.answerScrollArea.scrollTop = els.answerScrollArea.scrollHeight;
+        }
+      }
+
+      // =========================================================================
+      // 7. MARKDOWN + KATEX + CODE COPY RENDERER
+      // =========================================================================
+      function renderRichMarkdown(container, markdownText) {
+        const mathStore = [];
+        const safeText = markdownText
+          .replace(/\$\$([\s\S]*?)\$\$/g, (m) => {
+            mathStore.push(m);
+            return `@@MATH_BLK_${mathStore.length - 1}@@`;
+          })
+          .replace(/\$([^\n$]+?)\$/g, (m) => {
+            mathStore.push(m);
+            return `@@MATH_INL_${mathStore.length - 1}@@`;
+          });
+
+        let html = window.marked ? marked.parse(safeText) : safeText.replace(/\n/g, '<br/>');
+        html = html
+          .replace(/@@MATH_BLK_(\d+)@@/g, (_, idx) => mathStore[Number(idx)])
+          .replace(/@@MATH_INL_(\d+)@@/g, (_, idx) => mathStore[Number(idx)]);
+
+        container.innerHTML = html;
+
+        if (window.renderMathInElement) {
+          try {
+            renderMathInElement(container, {
+              delimiters: [
+                { left: '$$', right: '$$', display: true },
+                { left: '$', right: '$', display: false },
+                { left: '\\(', right: '\\)', display: false },
+                { left: '\\[', right: '\\]', display: true }
+              ],
+              throwOnError: false
+            });
+          } catch (_) {}
+        }
+
+        container.querySelectorAll('pre').forEach((pre) => {
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.textContent = 'Copy';
+          copyBtn.className = 'absolute top-2 right-2 px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-sans font-medium text-zinc-200 transition';
+          copyBtn.addEventListener('click', () => {
+            const code = pre.querySelector('code');
+            copyToClipboard(code ? code.innerText : pre.innerText);
+          });
+          pre.appendChild(copyBtn);
+        });
+      }
+
+      function appendAssistantCard(markdownText) {
+        const card = document.createElement('div');
+        card.className = 'selectable-text rounded-2xl bg-zinc-900/90 border border-white/10 p-4 shadow-lg markdown-body';
+        renderRichMarkdown(card, markdownText);
+        els.conversationContainer.appendChild(card);
+      }
+
+      function appendUserFollowUpBubble(text) {
+        const row = document.createElement('div');
+        row.className = 'flex justify-end';
+        const bubble = document.createElement('div');
+        bubble.className = 'selectable-text max-w-[85%] rounded-2xl rounded-br-sm bg-emerald-500/20 border border-emerald-500/35 px-3.5 py-2.5 text-sm text-emerald-100';
+        bubble.textContent = text;
+        row.appendChild(bubble);
+        els.conversationContainer.appendChild(row);
+      }
+
+      function appendTypingIndicator() {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 px-3 py-2 text-xs text-zinc-400';
+        row.innerHTML = `
+          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-bounce"></span>
+          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-bounce" style="animation-delay: 150ms"></span>
+          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-bounce" style="animation-delay: 300ms"></span>
+          <span>Thinking...</span>
+        `;
+        els.conversationContainer.appendChild(row);
+        return row;
+      }
+
+      function appendActionableErrorCard(message) {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-rose-500/10 border border-rose-500/30 p-4 text-xs text-rose-200 space-y-3';
+
+        const title = document.createElement('p');
+        title.className = 'font-semibold text-rose-300 text-sm';
+        title.textContent = 'Could not analyze snap';
+
+        const desc = document.createElement('p');
+        desc.className = 'leading-relaxed text-rose-200/90';
+        desc.textContent = message;
+
+        const btnRow = document.createElement('div');
+        btnRow.className = 'flex items-center gap-2 pt-1';
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.textContent = 'Retry';
+        retryBtn.className = 'px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition';
+        retryBtn.addEventListener('click', async () => {
+          if (state.currentImageBase64 && !state.isAnalyzing) {
+            els.conversationContainer.innerHTML = '';
+            els.conversationContainer.classList.add('hidden');
+            els.analyzingState.classList.remove('hidden');
+            els.statusLabel.textContent = 'Retrying analysis...';
+            await runGeminiVisionAnalysis(state.currentImageBase64, state.selectedLens);
+          }
+        });
+
+        const addKeyBtn = document.createElement('button');
+        addKeyBtn.type = 'button';
+        addKeyBtn.textContent = 'Add API Key';
+        addKeyBtn.className = 'px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/15 transition';
+        addKeyBtn.addEventListener('click', () => {
+          try {
+            els.apiKeyInput.value = localStorage.getItem(STORAGE_KEYS.API_KEY) || '';
+          } catch (_) {}
+          updateConnectionModeBadge();
+          els.settingsModal.classList.remove('hidden');
+        });
+
+        btnRow.appendChild(retryBtn);
+        btnRow.appendChild(addKeyBtn);
+        card.appendChild(title);
+        card.appendChild(desc);
+        card.appendChild(btnRow);
+        els.conversationContainer.appendChild(card);
+      }
+
+      // =========================================================================
+      // 8. LOCAL SNAP HISTORY (MAX 15 ITEMS, QUOTA-SAFE)
+      // =========================================================================
+      function createThumbnail(fallbackUrl) {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 140;
+          c.height = 140;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(els.canvas, 0, 0, 140, 140);
+          return c.toDataURL('image/jpeg', 0.6);
+        } catch (_) {
+          return fallbackUrl || '';
+        }
+      }
+
+      function getHistory() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]');
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveToHistory(item) {
+        try {
+          const list = getHistory();
+          list.unshift(item);
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(list.slice(0, 15)));
+          updateHistoryBadge();
+        } catch (_) {}
+      }
+
+      function deleteHistoryItem(id) {
+        try {
+          const filtered = getHistory().filter((item) => item.id !== id);
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(filtered));
+          updateHistoryBadge();
+          renderHistoryDrawer();
+          showToast('Snap deleted');
+        } catch (_) {}
+      }
+
+      function updateHistoryBadge() {
+        if (!els.historyBadge) return;
+        els.historyBadge.classList.toggle('hidden', getHistory().length === 0);
+      }
+
+      function renderHistoryDrawer() {
+        const items = getHistory();
+        els.historyList.innerHTML = '';
+
+        if (items.length === 0) {
+          els.historyList.innerHTML = `
+            <div class="py-16 text-center space-y-2">
+              <p class="text-sm font-medium text-zinc-300">No snaps yet</p>
+              <p class="text-xs text-zinc-500">Tap the shutter button once to snap and solve anything.</p>
+            </div>
+          `;
+          return;
+        }
+
+        items.forEach((item) => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'flex items-center gap-2 p-2.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-white/10 transition';
+
+          const openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.className = 'flex-1 min-w-0 text-left flex items-start gap-3';
+
+          const snippet = item.answer.replace(/[#*`$>]/g, '').slice(0, 105) + '...';
+          const timeStr = new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+          openBtn.innerHTML = `
+            <img src="${item.thumbnail}" alt="Snap" class="h-14 w-14 rounded-xl object-cover bg-zinc-950 border border-white/10 flex-none" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">${item.lens}</span>
+                <span class="text-[11px] text-zinc-500">${timeStr}</span>
+              </div>
+              <p class="text-xs text-zinc-300 line-clamp-2 leading-relaxed">${snippet}</p>
+            </div>
+          `;
+
+          openBtn.addEventListener('click', () => {
+            els.historyOverlay.classList.add('hidden');
+            state.latestAnswerMarkdown = item.answer;
+            state.currentImageDataUrl = item.thumbnail;
+            state.currentImageBase64 = item.thumbnail.includes(',') ? item.thumbnail.split(',')[1] : null;
+            state.chatHistory = [
+              { role: 'user', parts: [{ text: 'Previously captured snap' }] },
+              { role: 'model', parts: [{ text: item.answer }] }
+            ];
+            openAnswerSheet(item.thumbnail);
+            els.analyzingState.classList.add('hidden');
+            els.conversationContainer.classList.remove('hidden');
+            els.statusLabel.textContent = 'Saved snap';
+            els.readAloudBtn.disabled = false;
+            els.copyAnswerBtn.disabled = false;
+            appendAssistantCard(item.answer);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Delete snap';
+          delBtn.className = 'p-2 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition flex-none';
+          delBtn.innerHTML = `
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          `;
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteHistoryItem(item.id);
+          });
+
+          wrapper.appendChild(openBtn);
+          wrapper.appendChild(delBtn);
+          els.historyList.appendChild(wrapper);
+        });
+      }
+
+      // =========================================================================
+      // 9. EVENT LISTENERS
+      // =========================================================================
+      if (els.enableCameraBtn) els.enableCameraBtn.addEventListener('click', startCamera);
+      if (els.fallbackCaptureBtn) els.fallbackCaptureBtn.addEventListener('click', () => els.fallbackFileInput.click());
+      if (els.dockGalleryBtn) els.dockGalleryBtn.addEventListener('click', () => els.fallbackFileInput.click());
+      if (els.fallbackFileInput) {
+        els.fallbackFileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            resizeImageFileAndAnalyze(file);
+            e.target.value = '';
+          }
+        });
+      }
+
+      if (els.flipCameraBtn) els.flipCameraBtn.addEventListener('click', swapCamera);
+      if (els.torchBtn) els.torchBtn.addEventListener('click', toggleTorch);
+      if (els.shutterBtn) els.shutterBtn.addEventListener('click', handleShutterTap);
+      if (els.newSnapBtn) els.newSnapBtn.addEventListener('click', closeAnswerSheetAndResumeCamera);
+      if (els.readAloudBtn) els.readAloudBtn.addEventListener('click', toggleReadAloud);
+      if (els.copyAnswerBtn) {
+        els.copyAnswerBtn.addEventListener('click', () => {
+          if (state.latestAnswerMarkdown) copyToClipboard(state.latestAnswerMarkdown);
+        });
+      }
+      if (els.followUpForm) els.followUpForm.addEventListener('submit', handleFollowUpSubmit);
+
+      // Lens Mode Pills
+      els.lensPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          state.selectedLens = pill.dataset.lens || 'Auto';
+          els.lensPills.forEach((p) => {
+            p.classList.remove('bg-emerald-500', 'text-zinc-950', 'font-semibold', 'shadow-sm');
+            p.classList.add('text-zinc-300', 'font-medium');
+          });
+          pill.classList.remove('text-zinc-300', 'font-medium');
+          pill.classList.add('bg-emerald-500', 'text-zinc-950', 'font-semibold', 'shadow-sm');
+        });
+      });
+
+      // History Drawer
+      if (els.historyBtn) {
+        els.historyBtn.addEventListener('click', () => {
+          renderHistoryDrawer();
+          els.historyOverlay.classList.remove('hidden');
+        });
+      }
+      if (els.closeHistoryBtn) {
+        els.closeHistoryBtn.addEventListener('click', () => els.historyOverlay.classList.add('hidden'));
+      }
+      if (els.historyOverlay) {
+        els.historyOverlay.addEventListener('click', (e) => {
+          if (e.target === els.historyOverlay) els.historyOverlay.classList.add('hidden');
+        });
+      }
+      if (els.clearHistoryBtn) {
+        els.clearHistoryBtn.addEventListener('click', () => {
+          try {
+            localStorage.removeItem(STORAGE_KEYS.HISTORY);
+          } catch (_) {}
+          updateHistoryBadge();
+          renderHistoryDrawer();
+          showToast('History cleared');
+        });
+      }
+
+      // Settings Modal
+      if (els.settingsBtn) {
+        els.settingsBtn.addEventListener('click', () => {
+          try {
+            els.apiKeyInput.value = localStorage.getItem(STORAGE_KEYS.API_KEY) || '';
+          } catch (_) {}
+          updateConnectionModeBadge();
+          els.settingsModal.classList.remove('hidden');
+        });
+      }
+      if (els.closeSettingsBtn) {
+        els.closeSettingsBtn.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
+      }
+      if (els.settingsModal) {
+        els.settingsModal.addEventListener('click', (e) => {
+          if (e.target === els.settingsModal) els.settingsModal.classList.add('hidden');
+        });
+      }
+      if (els.saveApiKeyBtn) {
+        els.saveApiKeyBtn.addEventListener('click', () => {
+          const val = els.apiKeyInput.value.trim();
+          try {
+            if (val) {
+              localStorage.setItem(STORAGE_KEYS.API_KEY, val);
+              showToast('Personal API key saved');
+            } else {
+              localStorage.removeItem(STORAGE_KEYS.API_KEY);
+              showToast('Switched to shared SnapSolve service');
+            }
+          } catch (_) {}
+          updateConnectionModeBadge();
+          els.settingsModal.classList.add('hidden');
+        });
+      }
+      if (els.clearApiKeyBtn) {
+        els.clearApiKeyBtn.addEventListener('click', () => {
+          try {
+            localStorage.removeItem(STORAGE_KEYS.API_KEY);
+          } catch (_) {}
+          els.apiKeyInput.value = '';
+          updateConnectionModeBadge();
+          showToast('Switched to shared SnapSolve service');
+          els.settingsModal.classList.add('hidden');
+        });
+      }
+
+      // Spacebar shortcut on desktop when camera viewfinder is active
+      window.addEventListener('keydown', (e) => {
+        if (
+          e.code === 'Space' &&
+          document.activeElement &&
+          document.activeElement.tagName !== 'INPUT' &&
+          els.answerSheet.classList.contains('sheet-closed')
+        ) {
+          e.preventDefault();
+          handleShutterTap();
+        }
+      });
+
+      // Boot App
+      updateConnectionModeBadge();
+      updateHistoryBadge();
+      startCamera();
+    });
+  </script>
+</body>
+</html>
